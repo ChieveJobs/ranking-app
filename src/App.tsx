@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { supabase } from "./lib/supabase";
 
-import FileImport from "./components/FileImport";
+// import FileImport from "./components/FileImport";
 import ItemList from "./components/ItemList";
 import type { Item } from "./types";
 
@@ -65,20 +65,20 @@ function App() {
     setHistory((prev) => prev.slice(0, -1));
   }
 
-  async function importItems(lines: string[]) {
-    saveHistory();
+  // async function importItems(lines: string[]) {
+  //   saveHistory();
 
-    const newItems = lines.map((title, index) => ({
-      title,
-      list: "available",
-      rank: index,
-    }));
+  //   const newItems = lines.map((title, index) => ({
+  //     title,
+  //     list: "available",
+  //     rank: index,
+  //   }));
 
-    await supabase.from("items").delete().gte("rank", 0);
-    await supabase.from("items").insert(newItems);
+  //   await supabase.from("items").delete().gte("rank", 0);
+  //   await supabase.from("items").insert(newItems);
 
-    await loadItems();
-  }
+  //   await loadItems();
+  // }
 
   async function persist(newItems: Item[]) {
     setSaving(true);
@@ -208,21 +208,21 @@ function App() {
     persist(updated);
   }
 
-  function exportRanking() {
-    const text = ranked
-      .map((item, index) => `${index + 1}. ${item.title}`)
-      .join("\n");
+  // function exportRanking() {
+  //   const text = ranked
+  //     .map((item, index) => `${index + 1}. ${item.title}`)
+  //     .join("\n");
 
-    const blob = new Blob([text]);
-    const url = URL.createObjectURL(blob);
+  //   const blob = new Blob([text]);
+  //   const url = URL.createObjectURL(blob);
 
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "ranking.txt";
-    link.click();
+  //   const link = document.createElement("a");
+  //   link.href = url;
+  //   link.download = "ranking.txt";
+  //   link.click();
 
-    URL.revokeObjectURL(url);
-  }
+  //   URL.revokeObjectURL(url);
+  // }
 
   if (loading) {
     return <div>Loading...</div>;
