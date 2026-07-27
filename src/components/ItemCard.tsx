@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Item } from "../types";
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
   onDragOverItem: (id: Item["id"]) => void;
   onDrop: () => void;
   ordered: boolean;
+  onRename: (id: Item["id"], title: string) => void;
 };
 
 function ItemCard({
@@ -18,18 +20,37 @@ function ItemCard({
   onDragOverItem,
   onDrop,
   ordered,
+  onRename,
 }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(item.title);
+
+  function saveRename() {
+    const trimmed = value.trim();
+
+    if (trimmed && trimmed !== item.title) {
+      onRename(item.id, trimmed);
+    }
+
+    setEditing(false);
+  }
+
+  function cancelRename() {
+    setValue(item.title);
+    setEditing(false);
+  }
+
   return (
     <div
       data-item-id={item.id}
       onPointerDown={() => {
-        onDragStart(item.id);
+        if (!editing) onDragStart(item.id);
       }}
       onPointerMove={() => {
-        onDragOverItem(item.id);
+        if (!editing) onDragOverItem(item.id);
       }}
       onPointerUp={() => {
-        onDrop();
+        if (!editing) onDrop();
       }}
       style={{
         ...styles.card,
@@ -38,7 +59,45 @@ function ItemCard({
       }}
     >
       {ordered && <span style={styles.rank}>{item.rank + 1}:</span>}
-      <span>{item.title}</span>
+
+      {editing ? (
+        <>
+          <input
+            autoFocus
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            style={styles.input}
+          />
+
+          <button
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={saveRename}
+            style={styles.acceptButton}
+          >
+            ✓
+          </button>
+
+          <button
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={cancelRename}
+            style={styles.cancelButton}
+          >
+            ✕
+          </button>
+        </>
+      ) : (
+        <>
+          <span style={styles.title}>{item.title}</span>
+
+          <button
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setEditing(true)}
+            style={styles.editButton}
+          >
+            ✏️
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -60,8 +119,6 @@ const styles = {
     userSelect: "none",
     touchAction: "none",
     boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-    transition:
-      "border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease",
   },
 
   cardOver: {
@@ -71,14 +128,53 @@ const styles = {
 
   cardDragging: {
     opacity: 0.45,
-    transform: "scale(0.98)",
   },
 
   rank: {
     flexShrink: 0,
     minWidth: "32px",
-    textAlign: "left",
     color: "var(--accent)",
     fontWeight: 600,
+  },
+
+  title: {
+    flex: 1,
+  },
+
+  input: {
+    flex: 1,
+    background: "var(--bg)",
+    color: "var(--text-h)",
+    border: "1px solid var(--accent)",
+    borderRadius: "6px",
+    padding: "6px 8px",
+    fontSize: "inherit",
+  },
+
+  editButton: {
+    marginLeft: "auto",
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    fontSize: "16px",
+    padding: "6px",
+  },
+
+  acceptButton: {
+    border: "none",
+    background: "transparent",
+    color: "green",
+    cursor: "pointer",
+    fontSize: "20px",
+    padding: "6px",
+  },
+
+  cancelButton: {
+    border: "none",
+    background: "transparent",
+    color: "red",
+    cursor: "pointer",
+    fontSize: "18px",
+    padding: "6px",
   },
 } as const;

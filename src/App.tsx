@@ -211,6 +211,14 @@ function App() {
     return <div>Loading...</div>;
   }
 
+  function handleRename(id: Item["id"], title: string) {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, title } : item)),
+    );
+
+    persist(items.map((item) => (item.id === id ? { ...item, title } : item)));
+  }
+
   return (
     <main style={styles.main}>
       <h1>Ranking Tool</h1>
@@ -234,6 +242,7 @@ function App() {
           onDrop={handleDrop}
           ordered={false}
           searchable={true}
+          onRename={handleRename}
         />
 
         <ItemList
@@ -248,6 +257,7 @@ function App() {
           onDrop={handleDrop}
           ordered={true}
           searchable={false}
+          onRename={handleRename}
         />
       </div>
     </main>

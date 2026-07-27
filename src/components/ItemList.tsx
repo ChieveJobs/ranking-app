@@ -15,6 +15,7 @@ type Props = {
   onDrop: () => void;
   ordered: boolean;
   searchable: boolean;
+  onRename: (id: Item["id"], title: string) => void; // add this
 };
 
 function ItemList({
@@ -29,6 +30,7 @@ function ItemList({
   onDrop,
   ordered,
   searchable,
+  onRename, // add this
 }: Props) {
   const [search, setSearch] = useState("");
 
@@ -83,6 +85,7 @@ function ItemList({
             onDragOverItem={onDragOverItem}
             onDrop={onDrop}
             ordered={ordered}
+            onRename={onRename}
           />
         ))}
 
