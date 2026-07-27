@@ -8,6 +8,7 @@ import type { Item } from "./types";
 
 function App() {
   const [items, setItems] = useState<Item[]>([]);
+  const [history, setHistory] = useState<Item[][]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -49,7 +50,24 @@ function App() {
     setLoading(false);
   }
 
+  function saveHistory() {
+    setHistory((prev) => [...prev, structuredClone(items)]);
+  }
+
+  function undo() {
+    const previous = history[history.length - 1];
+
+    if (!previous) return;
+
+    setItems(previous);
+    persist(previous);
+
+    setHistory((prev) => prev.slice(0, -1));
+  }
+
   async function importItems(lines: string[]) {
+    saveHistory();
+
     const newItems = lines.map((title, index) => ({
       title,
       list: "available",
@@ -129,6 +147,8 @@ function App() {
       return;
     }
 
+    saveHistory();
+
     setItems((prev) => {
       const activeItem = prev.find((x) => x.id === activeId);
 
@@ -156,39 +176,36 @@ function App() {
         insertAt = lastIndex + 1;
       }
 
-      const updatedItem =
-        activeItem.list === targetList
-          ? activeItem
-          : {
-              ...activeItem,
-              list: targetList,
-            };
-
       const next = [...withoutActive];
 
-      next.splice(insertAt, 0, updatedItem);
+      next.splice(insertAt, 0, {
+        ...activeItem,
+        list: targetList,
+      });
 
       let availableRank = 0;
       let rankedRank = 0;
 
-      const updated = next.map((item) => {
-        if (item.list === "available") {
-          return {
-            ...item,
-            rank: availableRank++,
-          };
-        }
-
-        return {
-          ...item,
-          rank: rankedRank++,
-        };
-      });
+      const updated = next.map((item) => ({
+        ...item,
+        rank: item.list === "available" ? availableRank++ : rankedRank++,
+      }));
 
       persist(updated);
 
       return updated;
     });
+  }
+
+  function handleRename(id: Item["id"], title: string) {
+    saveHistory();
+
+    const updated = items.map((item) =>
+      item.id === id ? { ...item, title } : item,
+    );
+
+    setItems(updated);
+    persist(updated);
   }
 
   function exportRanking() {
@@ -211,21 +228,23 @@ function App() {
     return <div>Loading...</div>;
   }
 
-  function handleRename(id: Item["id"], title: string) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, title } : item)),
-    );
-
-    persist(items.map((item) => (item.id === id ? { ...item, title } : item)));
-  }
-
   return (
     <main style={styles.main}>
       <h1>Ranking Tool</h1>
 
-      <FileImport onImport={importItems} />
+      {/* <FileImport onImport={importItems} /> */}
 
-      <button onClick={exportRanking}>Export Ranking</button>
+      <button
+        onClick={undo}
+        disabled={history.length === 0}
+        style={styles.undoButton}
+      >
+        ↶ Undo
+      </button>
+
+      {/* <button onClick={exportRanking} style={styles.exportButton}>
+        Export Ranking
+      </button> */}
 
       {saving && <span> Saving...</span>}
 
@@ -269,5 +288,30 @@ export default App;
 const styles = {
   main: {
     padding: "20px",
+  },
+
+  undoButton: {
+    marginTop: "15px",
+    marginBottom: "10px",
+    marginRight: "10px",
+    padding: "10px 18px",
+    fontSize: "16px",
+    fontWeight: 600,
+    borderRadius: "8px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    cursor: "pointer",
+    boxShadow: "var(--shadow)",
+  },
+
+  exportButton: {
+    padding: "10px 18px",
+    fontSize: "16px",
+    borderRadius: "8px",
+    border: "1px solid var(--border)",
+    background: "var(--bg)",
+    color: "var(--text-h)",
+    cursor: "pointer",
   },
 } as const;
