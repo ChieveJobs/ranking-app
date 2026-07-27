@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import ItemCard from "./ItemCard";
 import type { Item } from "../types";
@@ -14,6 +14,7 @@ type Props = {
   onDragOverList: (listId: "available" | "ranked") => void;
   onDrop: () => void;
   ordered: boolean;
+  searchable: boolean;
 };
 
 function ItemList({
@@ -27,49 +28,70 @@ function ItemList({
   onDragOverList,
   onDrop,
   ordered,
+  searchable,
 }: Props) {
+  const [search, setSearch] = useState("");
+
   const isOver =
     dropTargetId === listId || items.some((item) => item.id === dropTargetId);
 
   const displayedItems = useMemo(() => {
-    if (ordered) return items;
+    let result = items;
 
-    return [...items].sort((a, b) => a.title.localeCompare(b.title));
-  }, [items, ordered]);
+    if (searchable && search.trim()) {
+      result = result.filter((item) =>
+        item.title.toLowerCase().includes(search.toLowerCase()),
+      );
+    }
+
+    if (!ordered) {
+      result = [...result].sort((a, b) => a.title.localeCompare(b.title));
+    }
+
+    return result;
+  }, [items, ordered, searchable, search]);
 
   return (
     <div
+      data-list-id={listId}
       style={{
         ...styles.container,
-        ...(isOver ? styles.containerOver : null),
+        ...(isOver ? styles.containerOver : {}),
       }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        onDragOverList(listId);
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        onDrop();
-      }}
+      onPointerMove={() => onDragOverList(listId)}
+      onPointerUp={() => onDrop()}
     >
       <h2 style={styles.title}>{title}</h2>
 
-      {displayedItems.map((item) => (
-        <ItemCard
-          key={item.id}
-          item={item}
-          isDragging={draggedId === item.id}
-          isDropTarget={dropTargetId === item.id}
-          onDragStart={onDragStart}
-          onDragOverItem={onDragOverItem}
-          onDrop={onDrop}
-          ordered={ordered}
+      {searchable && (
+        <input
+          placeholder='Search...'
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={styles.search}
         />
-      ))}
-
-      {displayedItems.length === 0 && (
-        <div style={styles.empty}>Drop items here</div>
       )}
+
+      <div style={styles.listBody}>
+        {displayedItems.map((item) => (
+          <ItemCard
+            key={item.id}
+            item={item}
+            isDragging={draggedId === item.id}
+            isDropTarget={dropTargetId === item.id}
+            onDragStart={onDragStart}
+            onDragOverItem={onDragOverItem}
+            onDrop={onDrop}
+            ordered={ordered}
+          />
+        ))}
+
+        {displayedItems.length === 0 && (
+          <div data-list-id={listId} style={styles.empty}>
+            Drop items here
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -78,14 +100,19 @@ export default ItemList;
 
 const styles = {
   container: {
-    width: "50%",
+    width: "40%",
+    minWidth: "300px",
+    height: "80vh",
+    display: "flex",
+    flexDirection: "column" as const,
     margin: "20px",
-    minHeight: "400px",
     padding: "20px",
+    paddingRight: "8px", // reserve space for scrolling
     background: "var(--code-bg)",
     borderRadius: "12px",
     border: "1px solid var(--border)",
     boxShadow: "var(--shadow)",
+    overflow: "hidden",
     transition: "all 0.2s ease",
   },
 
@@ -98,9 +125,36 @@ const styles = {
     marginTop: 0,
     marginBottom: "16px",
     color: "var(--text-h)",
+    flexShrink: 0,
+  },
+
+  search: {
+    width: "100%",
+    boxSizing: "border-box" as const,
+    padding: "10px",
+    marginBottom: "12px",
+    borderRadius: "8px",
+    border: "1px solid var(--border)",
+    background: "var(--bg)",
+    color: "var(--text)",
+    flexShrink: 0,
+  },
+
+  listBody: {
+    flex: 1,
+    overflowY: "auto" as const,
+    overflowX: "hidden" as const,
+    WebkitOverflowScrolling: "touch" as const,
+    touchAction: "pan-y" as const,
+    paddingRight: "40px", // dedicated scroll area
+    marginRight: "-4px", // keeps visual alignment
   },
 
   empty: {
+    minHeight: "100px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     color: "var(--text)",
     opacity: 0.7,
     fontStyle: "italic",

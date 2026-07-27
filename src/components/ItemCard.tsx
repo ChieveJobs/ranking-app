@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Item } from "../types";
 
 type Props = {
@@ -20,30 +19,20 @@ function ItemCard({
   onDrop,
   ordered,
 }: Props) {
-  const [isHovered, setIsHovered] = useState(false);
-
   return (
     <div
-      draggable
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", String(item.id));
-        e.dataTransfer.effectAllowed = "move";
+      data-item-id={item.id}
+      onPointerDown={() => {
         onDragStart(item.id);
       }}
-      onDragOver={(e) => {
-        e.preventDefault();
+      onPointerMove={() => {
         onDragOverItem(item.id);
       }}
-      onDrop={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
+      onPointerUp={() => {
         onDrop();
       }}
       style={{
         ...styles.card,
-        ...(isHovered ? styles.cardHover : {}),
         ...(isDropTarget ? styles.cardOver : {}),
         ...(isDragging ? styles.cardDragging : {}),
       }}
@@ -69,15 +58,10 @@ const styles = {
     color: "var(--text-h)",
     cursor: "grab",
     userSelect: "none",
+    touchAction: "none",
     boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
     transition:
       "border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease",
-  },
-
-  cardHover: {
-    borderColor: "var(--accent)",
-    transform: "translateY(-2px)",
-    boxShadow: "var(--shadow)",
   },
 
   cardOver: {

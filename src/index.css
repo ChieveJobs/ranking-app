@@ -109,3 +109,17 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.lists-container {
+  display: flex;
+  gap: 40px;
+  margin-top: 20px;
+  align-items: flex-start;
+}
+
+@media (max-width: 700px) {
+  .lists-container {
+    flex-direction: column;
+    gap: 20px;
+  }
+}

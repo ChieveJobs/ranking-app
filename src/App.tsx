@@ -7,8 +7,6 @@ import ItemList from "./components/ItemList";
 import type { Item } from "./types";
 
 function App() {
-  // One array is the source of truth; available/ranked below are just
-  // filtered views of it for rendering.
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -22,6 +20,7 @@ function App() {
     () => items.filter((item) => item.list === "available"),
     [items],
   );
+
   const ranked = useMemo(
     () => items.filter((item) => item.list === "ranked"),
     [items],
@@ -37,7 +36,8 @@ function App() {
     const { data, error } = await supabase
       .from("items")
       .select("*")
-      .order("rank");
+      .order("rank")
+      .range(0, 2000);
 
     if (error || !data) {
       console.error(error);
@@ -65,27 +65,14 @@ function App() {
   async function persist(newItems: Item[]) {
     setSaving(true);
 
-    const availableUpdates = newItems
-      .filter((item) => item.list === "available")
-      .map((item, index) => ({
-        id: item.id,
-        title: item.title,
-        list: "available",
-        rank: index,
-      }));
+    const updates = newItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      list: item.list,
+      rank: item.rank,
+    }));
 
-    const rankedUpdates = newItems
-      .filter((item) => item.list === "ranked")
-      .map((item, index) => ({
-        id: item.id,
-        title: item.title,
-        list: "ranked",
-        rank: index,
-      }));
-
-    const { error } = await supabase
-      .from("items")
-      .upsert([...availableUpdates, ...rankedUpdates]);
+    const { error } = await supabase.from("items").upsert(updates);
 
     if (error) {
       console.error("Save error:", error);
@@ -94,8 +81,28 @@ function App() {
     setSaving(false);
   }
 
+  function handlePointerMove(e: PointerEvent) {
+    const element = document.elementFromPoint(e.clientX, e.clientY);
+
+    const card = element?.closest("[data-item-id]");
+
+    if (card) {
+      setDropTargetId(card.getAttribute("data-item-id") as Item["id"]);
+      return;
+    }
+
+    const list = element?.closest("[data-list-id]");
+
+    if (list) {
+      setDropTargetId(
+        list.getAttribute("data-list-id") as "available" | "ranked",
+      );
+    }
+  }
+
   function handleDragStart(id: Item["id"]) {
     setDraggedId(id);
+    window.addEventListener("pointermove", handlePointerMove);
   }
 
   function handleDragOverItem(id: Item["id"]) {
@@ -103,74 +110,84 @@ function App() {
   }
 
   function handleDragOverList(listId: "available" | "ranked") {
-    // Only treat this as "over the list itself" (i.e. drop at the end) if
-    // we're not currently over a specific card — onDragOver bubbles up
-    // from cards to the container, so the card's handler (which runs
-    // first) already set a more specific target.
     setDropTargetId((current) => {
-      const overACard = items.some((item) => item.id === current);
-      return overACard ? current : listId;
+      const isCard = items.some((item) => item.id === current);
+      return isCard ? current : listId;
     });
   }
 
   function handleDrop() {
+    window.removeEventListener("pointermove", handlePointerMove);
+
     const activeId = draggedId;
     const overId = dropTargetId;
 
     setDraggedId(null);
     setDropTargetId(null);
 
-    if (activeId === null || overId === null || activeId === overId) return;
+    if (!activeId || !overId || activeId === overId) {
+      return;
+    }
 
     setItems((prev) => {
       const activeItem = prev.find((x) => x.id === activeId);
+
       if (!activeItem) return prev;
 
       const overItem = prev.find((x) => x.id === overId);
-      const targetList = (overItem?.list ?? overId) as "available" | "ranked";
 
-      if (targetList !== "available" && targetList !== "ranked") return prev;
+      const targetList = (overItem?.list ?? overId) as "available" | "ranked";
 
       const withoutActive = prev.filter((x) => x.id !== activeId);
 
-      let insertAt: number;
+      let insertAt = withoutActive.length;
 
       if (overItem) {
-        insertAt = withoutActive.findIndex((x) => x.id === overId);
+        insertAt = withoutActive.findIndex((x) => x.id === overItem.id);
       } else {
-        // Dropped on empty list space — insert after the last item
-        // currently in that list.
-        let lastIndexOfList = -1;
-        withoutActive.forEach((x, i) => {
-          if (x.list === targetList) lastIndexOfList = i;
+        let lastIndex = -1;
+
+        withoutActive.forEach((item, index) => {
+          if (item.list === targetList) {
+            lastIndex = index;
+          }
         });
-        insertAt = lastIndexOfList + 1;
+
+        insertAt = lastIndex + 1;
       }
 
       const updatedItem =
         activeItem.list === targetList
           ? activeItem
-          : { ...activeItem, list: targetList };
+          : {
+              ...activeItem,
+              list: targetList,
+            };
 
-      const withInserted = [...withoutActive];
-      withInserted.splice(insertAt, 0, updatedItem);
+      const next = [...withoutActive];
 
-      // Recompute rank per-list so it matches the new on-screen order
-      // immediately, rather than staying stale until the next reload.
+      next.splice(insertAt, 0, updatedItem);
+
       let availableRank = 0;
       let rankedRank = 0;
 
-      const next = withInserted.map((item) => {
+      const updated = next.map((item) => {
         if (item.list === "available") {
-          return { ...item, rank: availableRank++ };
+          return {
+            ...item,
+            rank: availableRank++,
+          };
         }
 
-        return { ...item, rank: rankedRank++ };
+        return {
+          ...item,
+          rank: rankedRank++,
+        };
       });
 
-      persist(next);
+      persist(updated);
 
-      return next;
+      return updated;
     });
   }
 
@@ -195,7 +212,7 @@ function App() {
   }
 
   return (
-    <main>
+    <main style={styles.main}>
       <h1>Ranking Tool</h1>
 
       <FileImport onImport={importItems} />
@@ -204,9 +221,9 @@ function App() {
 
       {saving && <span> Saving...</span>}
 
-      <div style={styles.listsContainer}>
+      <div className='lists-container'>
         <ItemList
-          title={"Available " + available.length}
+          title={`${available.length} Unranked`}
           items={available}
           listId='available'
           draggedId={draggedId}
@@ -216,6 +233,7 @@ function App() {
           onDragOverList={handleDragOverList}
           onDrop={handleDrop}
           ordered={false}
+          searchable={true}
         />
 
         <ItemList
@@ -229,6 +247,7 @@ function App() {
           onDragOverList={handleDragOverList}
           onDrop={handleDrop}
           ordered={true}
+          searchable={false}
         />
       </div>
     </main>
@@ -240,21 +259,5 @@ export default App;
 const styles = {
   main: {
     padding: "20px",
-  },
-  title: {
-    marginBottom: "16px",
-  },
-  exportButton: {
-    marginTop: "10px",
-    padding: "8px 16px",
-    cursor: "pointer",
-  },
-  saving: {
-    marginLeft: "10px",
-  },
-  listsContainer: {
-    display: "flex",
-    gap: "40px",
-    marginTop: "20px",
   },
 } as const;
