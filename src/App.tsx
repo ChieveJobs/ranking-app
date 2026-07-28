@@ -11,7 +11,8 @@ function App() {
   const [history, setHistory] = useState<Item[][]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
+  const [randomResult, setRandomResult] = useState<string | null>(null);
+  const [isRandomizing, setIsRandomizing] = useState(false);
   const [draggedId, setDraggedId] = useState<Item["id"] | null>(null);
   const [dropTargetId, setDropTargetId] = useState<
     Item["id"] | "available" | "ranked" | null
@@ -259,6 +260,34 @@ function App() {
     persist(reranked);
   }
 
+  function handleRandom() {
+    if (available.length === 0 || isRandomizing) return;
+
+    setIsRandomizing(true);
+
+    let ticks = 0;
+    const maxTicks = 20;
+
+    const interval = setInterval(() => {
+      const randomItem =
+        available[Math.floor(Math.random() * available.length)];
+
+      setRandomResult(randomItem.title);
+
+      ticks++;
+
+      if (ticks >= maxTicks) {
+        clearInterval(interval);
+
+        const finalItem =
+          available[Math.floor(Math.random() * available.length)];
+
+        setRandomResult(finalItem.title);
+        setIsRandomizing(false);
+      }
+    }, 100);
+  }
+
   // function exportRanking() {
   //   const text = ranked
   //     .map((item, index) => `${index + 1}. ${item.title}`)
@@ -298,7 +327,15 @@ function App() {
       </button> */}
 
       {saving && <span> Saving...</span>}
+      <button
+        onClick={handleRandom}
+        disabled={isRandomizing}
+        style={styles.randomButton}
+      >
+        🎲 {isRandomizing ? "Picking..." : "Random"}
+      </button>
 
+      {randomResult && <div style={styles.randomResult}>{randomResult}</div>}
       <div className='lists-container'>
         <ItemList
           title={`${available.length} Unranked`}
@@ -370,5 +407,29 @@ const styles = {
     background: "var(--bg)",
     color: "var(--text-h)",
     cursor: "pointer",
+  },
+  randomButton: {
+    marginTop: "15px",
+    marginBottom: "10px",
+    padding: "10px 18px",
+    fontSize: "16px",
+    fontWeight: 600,
+    borderRadius: "8px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    cursor: "pointer",
+  },
+
+  randomResult: {
+    marginBottom: "15px",
+    padding: "20px",
+    fontSize: "28px",
+    fontWeight: 700,
+    textAlign: "center" as const,
+    background: "var(--bg)",
+    borderRadius: "12px",
+    border: "1px solid var(--border)",
+    minHeight: "40px",
   },
 } as const;
