@@ -19,6 +19,8 @@ type Props = {
   onRename: (id: Item["id"], title: string) => void; // add this
   onDelete: (id: Item["id"]) => void; // add this
   editable: boolean;
+  searchTerm: string;
+  onSearchChange: (value: string) => void;
 };
 
 function ItemList({
@@ -37,8 +39,9 @@ function ItemList({
   onRename, // add thise
   onDelete,
   editable,
+  searchTerm,
+  onSearchChange,
 }: Props) {
-  const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
 
@@ -58,9 +61,9 @@ function ItemList({
   const displayedItems = useMemo(() => {
     let result = items;
 
-    if (searchable && search.trim()) {
+    if (searchable && searchTerm.trim()) {
       result = result.filter((item) =>
-        item.title.toLowerCase().includes(search.toLowerCase()),
+        item.title.toLowerCase().includes(searchTerm.toLowerCase()),
       );
     }
 
@@ -69,7 +72,7 @@ function ItemList({
     }
 
     return result;
-  }, [items, ordered, searchable, search]);
+  }, [items, ordered, searchable, searchTerm]);
 
   return (
     <div
@@ -122,12 +125,23 @@ function ItemList({
                 ➕ Add Game
               </button>
 
-              <input
-                placeholder='Search...'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={styles.search}
-              />
+              <div style={styles.searchContainer}>
+                <input
+                  placeholder='Search...'
+                  value={searchTerm}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  style={styles.search}
+                />
+
+                {searchTerm && (
+                  <button
+                    onClick={() => onSearchChange("")}
+                    style={styles.clearButton}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </>
           )}
         </>
@@ -195,13 +209,11 @@ const styles = {
   search: {
     width: "100%",
     boxSizing: "border-box" as const,
-    padding: "10px",
-    marginBottom: "12px",
+    padding: "10px 36px 10px 10px",
     borderRadius: "8px",
     border: "1px solid var(--border)",
     background: "var(--bg)",
     color: "var(--text)",
-    flexShrink: 0,
   },
 
   listBody: {
@@ -258,5 +270,23 @@ const styles = {
     color: "red",
     fontSize: "20px",
     cursor: "pointer",
+  },
+  searchContainer: {
+    position: "relative" as const,
+    marginBottom: "12px",
+  },
+
+  clearButton: {
+    position: "absolute" as const,
+    right: "8px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    border: "none",
+    background: "transparent",
+    color: "var(--text)",
+    cursor: "pointer",
+    fontSize: "16px",
+    padding: "4px",
+    opacity: 0.7,
   },
 } as const;

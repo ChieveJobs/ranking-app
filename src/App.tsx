@@ -8,6 +8,7 @@ import type { Item } from "./types";
 
 function App() {
   const [items, setItems] = useState<Item[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [history, setHistory] = useState<Item[][]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -194,6 +195,13 @@ function App() {
 
       persist(updated);
 
+      if (targetList === "ranked") {
+        setSearchTerm("");
+        setRandomResult(null); // optional
+      }
+
+      persist(updated);
+
       return updated;
     });
   }
@@ -284,6 +292,7 @@ function App() {
 
         setRandomResult(finalItem.title);
         setIsRandomizing(false);
+        setSearchTerm(finalItem.title);
       }
     }, 100);
   }
@@ -353,6 +362,8 @@ function App() {
           onRename={handleRename}
           onDelete={handleDelete}
           editable={true}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
         />
 
         <ItemList
@@ -371,6 +382,8 @@ function App() {
           onRename={handleRename}
           onDelete={handleDelete}
           editable={false}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
         />
       </div>
     </main>
