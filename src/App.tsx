@@ -197,6 +197,33 @@ function App() {
     });
   }
 
+  async function handleAdd(title: string) {
+    const trimmed = title.trim();
+
+    if (!trimmed) return;
+
+    saveHistory();
+
+    const newItem = {
+      title: trimmed,
+      list: "available",
+      rank: available.length,
+    };
+
+    const { data, error } = await supabase
+      .from("items")
+      .insert(newItem)
+      .select()
+      .single();
+
+    if (error || !data) {
+      console.error(error);
+      return;
+    }
+
+    setItems((prev) => [...prev, data]);
+  }
+
   function handleRename(id: Item["id"], title: string) {
     saveHistory();
 
@@ -206,6 +233,30 @@ function App() {
 
     setItems(updated);
     persist(updated);
+  }
+
+  async function handleDelete(id: Item["id"]) {
+    saveHistory();
+
+    const { error } = await supabase.from("items").delete().eq("id", id);
+
+    if (error) {
+      console.error("Delete failed:", error);
+      return;
+    }
+
+    const updated = items.filter((item) => item.id !== id);
+
+    let availableRank = 0;
+    let rankedRank = 0;
+
+    const reranked = updated.map((item) => ({
+      ...item,
+      rank: item.list === "available" ? availableRank++ : rankedRank++,
+    }));
+
+    setItems(reranked);
+    persist(reranked);
   }
 
   // function exportRanking() {
@@ -261,7 +312,10 @@ function App() {
           onDrop={handleDrop}
           ordered={false}
           searchable={true}
+          onAdd={handleAdd}
           onRename={handleRename}
+          onDelete={handleDelete}
+          editable={true}
         />
 
         <ItemList
@@ -276,7 +330,10 @@ function App() {
           onDrop={handleDrop}
           ordered={true}
           searchable={false}
+          onAdd={handleAdd}
           onRename={handleRename}
+          onDelete={handleDelete}
+          editable={false}
         />
       </div>
     </main>

@@ -15,7 +15,10 @@ type Props = {
   onDrop: () => void;
   ordered: boolean;
   searchable: boolean;
+  onAdd: (title: string) => void;
   onRename: (id: Item["id"], title: string) => void; // add this
+  onDelete: (id: Item["id"]) => void; // add this
+  editable: boolean;
 };
 
 function ItemList({
@@ -30,9 +33,24 @@ function ItemList({
   onDrop,
   ordered,
   searchable,
-  onRename, // add this
+  onAdd,
+  onRename, // add thise
+  onDelete,
+  editable,
 }: Props) {
   const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+
+  function addItem() {
+    const trimmed = newTitle.trim();
+
+    if (!trimmed) return;
+
+    onAdd(trimmed);
+    setNewTitle("");
+    setAdding(false);
+  }
 
   const isOver =
     dropTargetId === listId || items.some((item) => item.id === dropTargetId);
@@ -66,12 +84,53 @@ function ItemList({
       <h2 style={styles.title}>{title}</h2>
 
       {searchable && (
-        <input
-          placeholder='Search...'
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={styles.search}
-        />
+        <>
+          {adding ? (
+            <div style={styles.addRow}>
+              <input
+                autoFocus
+                placeholder='Game title...'
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addItem();
+                  if (e.key === "Escape") {
+                    setAdding(false);
+                    setNewTitle("");
+                  }
+                }}
+                style={styles.search}
+              />
+
+              <button style={styles.acceptButton} onClick={addItem}>
+                ✓
+              </button>
+
+              <button
+                style={styles.cancelButton}
+                onClick={() => {
+                  setAdding(false);
+                  setNewTitle("");
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          ) : (
+            <>
+              <button style={styles.addButton} onClick={() => setAdding(true)}>
+                ➕ Add Game
+              </button>
+
+              <input
+                placeholder='Search...'
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={styles.search}
+              />
+            </>
+          )}
+        </>
       )}
 
       <div style={styles.listBody}>
@@ -86,6 +145,8 @@ function ItemList({
             onDrop={onDrop}
             ordered={ordered}
             onRename={onRename}
+            onDelete={onDelete}
+            editable={editable}
           />
         ))}
 
@@ -149,7 +210,7 @@ const styles = {
     overflowX: "hidden" as const,
     WebkitOverflowScrolling: "touch" as const,
     touchAction: "pan-y" as const,
-    paddingRight: "40px", // dedicated scroll area
+    paddingRight: "100px", // dedicated scroll area
     marginRight: "-4px", // keeps visual alignment
   },
 
@@ -164,5 +225,38 @@ const styles = {
     padding: "20px",
     border: "1px dashed var(--border)",
     borderRadius: "8px",
+  },
+  addButton: {
+    width: "100%",
+    padding: "10px",
+    marginBottom: "12px",
+    borderRadius: "8px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+
+  addRow: {
+    display: "flex",
+    gap: "8px",
+    marginBottom: "12px",
+  },
+
+  acceptButton: {
+    border: "none",
+    background: "transparent",
+    color: "green",
+    fontSize: "20px",
+    cursor: "pointer",
+  },
+
+  cancelButton: {
+    border: "none",
+    background: "transparent",
+    color: "red",
+    fontSize: "20px",
+    cursor: "pointer",
   },
 } as const;

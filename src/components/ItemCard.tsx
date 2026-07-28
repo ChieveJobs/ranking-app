@@ -10,6 +10,8 @@ type Props = {
   onDrop: () => void;
   ordered: boolean;
   onRename: (id: Item["id"], title: string) => void;
+  onDelete: (id: Item["id"]) => void;
+  editable: boolean;
 };
 
 function ItemCard({
@@ -21,6 +23,8 @@ function ItemCard({
   onDrop,
   ordered,
   onRename,
+  onDelete,
+  editable,
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(item.title);
@@ -89,13 +93,29 @@ function ItemCard({
         <>
           <span style={styles.title}>{item.title}</span>
 
-          <button
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => setEditing(true)}
-            style={styles.editButton}
-          >
-            ✏️
-          </button>
+          {editable && (
+            <div style={styles.actions}>
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setEditing(true)}
+                style={styles.editButton}
+              >
+                ✏️
+              </button>
+
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  if (window.confirm(`Delete "${item.title}"?`)) {
+                    onDelete(item.id);
+                  }
+                }}
+                style={styles.deleteButton}
+              >
+                🗑️
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
@@ -176,5 +196,19 @@ const styles = {
     cursor: "pointer",
     fontSize: "18px",
     padding: "6px",
+  },
+  actions: {
+    display: "flex",
+    gap: "20px",
+    marginLeft: "auto",
+  },
+
+  deleteButton: {
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    fontSize: "16px",
+    padding: "6px",
+    color: "#d32f2f",
   },
 } as const;
