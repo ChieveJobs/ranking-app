@@ -1,0 +1,447 @@
+// App.tsx
+import { useEffect, useMemo, useState } from "react";
+
+// import FileImport from "./components/FileImport";
+import ItemList from "../components/ItemList";
+import type { Item } from "../types";
+import { fetchItems, insertItem, upsertItems, deleteItem } from "../api/items";
+import { useAuth } from "../context/AuthContext";
+
+function RankingPage() {
+  const { user, signOut } = useAuth();
+
+  const [items, setItems] = useState<Item[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [history, setHistory] = useState<Item[][]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [randomResult, setRandomResult] = useState<string | null>(null);
+  const [isRandomizing, setIsRandomizing] = useState(false);
+  const [draggedId, setDraggedId] = useState<Item["id"] | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<
+    Item["id"] | "available" | "ranked" | null
+  >(null);
+
+  const available = useMemo(
+    () => items.filter((item) => item.list === "available"),
+    [items],
+  );
+
+  const ranked = useMemo(
+    () => items.filter((item) => item.list === "ranked"),
+    [items],
+  );
+
+  useEffect(() => {
+    if (user) loadItems();
+  }, [user]);
+
+  async function loadItems() {
+    if (!user) return;
+
+    setLoading(true);
+
+    try {
+      const data = await fetchItems(user.id);
+      setItems(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function saveHistory() {
+    setHistory((prev) => [...prev, structuredClone(items)]);
+  }
+
+  function undo() {
+    const previous = history[history.length - 1];
+
+    if (!previous) return;
+
+    setItems(previous);
+    persist(previous);
+
+    setHistory((prev) => prev.slice(0, -1));
+  }
+
+  // async function importItems(lines: string[]) {
+  //   saveHistory();
+  //
+  //   const newItems = lines.map((title, index) => ({
+  //     title,
+  //     list: "available",
+  //     rank: index,
+  //   }));
+  //
+  //   await supabase.from("items").delete().gte("rank", 0);
+  //   await supabase.from("items").insert(newItems);
+  //
+  //   await loadItems();
+  // }
+
+  async function persist(newItems: Item[]) {
+    if (!user) return;
+
+    setSaving(true);
+
+    try {
+      await upsertItems(user.id, newItems);
+    } catch (err) {
+      console.error("Save error:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handlePointerMove(e: PointerEvent) {
+    const element = document.elementFromPoint(e.clientX, e.clientY);
+
+    const card = element?.closest("[data-item-id]");
+
+    if (card) {
+      setDropTargetId(card.getAttribute("data-item-id") as Item["id"]);
+      return;
+    }
+
+    const list = element?.closest("[data-list-id]");
+
+    if (list) {
+      setDropTargetId(
+        list.getAttribute("data-list-id") as "available" | "ranked",
+      );
+    }
+  }
+
+  function handleDragStart(id: Item["id"]) {
+    setDraggedId(id);
+    window.addEventListener("pointermove", handlePointerMove);
+  }
+
+  function handleDragOverItem(id: Item["id"]) {
+    setDropTargetId(id);
+  }
+
+  function handleDragOverList(listId: "available" | "ranked") {
+    setDropTargetId((current) => {
+      const isCard = items.some((item) => item.id === current);
+      return isCard ? current : listId;
+    });
+  }
+
+  function handleDrop() {
+    window.removeEventListener("pointermove", handlePointerMove);
+
+    const activeId = draggedId;
+    const overId = dropTargetId;
+
+    setDraggedId(null);
+    setDropTargetId(null);
+
+    if (!activeId || !overId || activeId === overId) {
+      return;
+    }
+
+    saveHistory();
+
+    setItems((prev) => {
+      const activeItem = prev.find((x) => x.id === activeId);
+
+      if (!activeItem) return prev;
+
+      const overItem = prev.find((x) => x.id === overId);
+
+      const targetList = (overItem?.list ?? overId) as "available" | "ranked";
+
+      const withoutActive = prev.filter((x) => x.id !== activeId);
+
+      let insertAt = withoutActive.length;
+
+      if (overItem) {
+        insertAt = withoutActive.findIndex((x) => x.id === overItem.id);
+      } else {
+        let lastIndex = -1;
+
+        withoutActive.forEach((item, index) => {
+          if (item.list === targetList) {
+            lastIndex = index;
+          }
+        });
+
+        insertAt = lastIndex + 1;
+      }
+
+      const next = [...withoutActive];
+
+      next.splice(insertAt, 0, {
+        ...activeItem,
+        list: targetList,
+      });
+
+      let availableRank = 0;
+      let rankedRank = 0;
+
+      const updated = next.map((item) => ({
+        ...item,
+        rank: item.list === "available" ? availableRank++ : rankedRank++,
+      }));
+
+      persist(updated);
+
+      if (targetList === "ranked") {
+        setSearchTerm("");
+        setRandomResult(null); // optional
+      }
+
+      return updated;
+    });
+  }
+
+  async function handleAdd(title: string) {
+    const trimmed = title.trim();
+
+    if (!trimmed || !user) return;
+
+    saveHistory();
+
+    const newItem = {
+      title: trimmed,
+      list: "available" as const,
+      rank: available.length,
+    };
+
+    try {
+      const data = await insertItem(user.id, newItem);
+      setItems((prev) => [...prev, data]);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function handleRename(id: Item["id"], title: string) {
+    saveHistory();
+
+    const updated = items.map((item) =>
+      item.id === id ? { ...item, title } : item,
+    );
+
+    setItems(updated);
+    persist(updated);
+  }
+
+  async function handleDelete(id: Item["id"]) {
+    saveHistory();
+
+    try {
+      await deleteItem(id);
+    } catch (err) {
+      console.error("Delete failed:", err);
+      return;
+    }
+
+    const updated = items.filter((item) => item.id !== id);
+
+    let availableRank = 0;
+    let rankedRank = 0;
+
+    const reranked = updated.map((item) => ({
+      ...item,
+      rank: item.list === "available" ? availableRank++ : rankedRank++,
+    }));
+
+    setItems(reranked);
+    persist(reranked);
+  }
+
+  function handleRandom() {
+    if (available.length === 0 || isRandomizing) return;
+
+    setIsRandomizing(true);
+
+    let ticks = 0;
+    const maxTicks = 20;
+
+    const interval = setInterval(() => {
+      const randomItem =
+        available[Math.floor(Math.random() * available.length)];
+
+      setRandomResult(randomItem.title);
+
+      ticks++;
+
+      if (ticks >= maxTicks) {
+        clearInterval(interval);
+
+        const finalItem =
+          available[Math.floor(Math.random() * available.length)];
+
+        setRandomResult(finalItem.title);
+        setIsRandomizing(false);
+        setSearchTerm(finalItem.title);
+      }
+    }, 100);
+  }
+
+  function exportRanking() {
+    const text = ranked
+      .map((item, index) => `${index + 1}. ${item.title}`)
+      .join("\n");
+
+    const blob = new Blob([text]);
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ranking.txt";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
+  if (loading) {
+    return <div>Loading...</div>;
+  }
+
+  return (
+    <main style={styles.main}>
+      <h1>Rank King</h1>
+      <button onClick={signOut} style={styles.logoutButton}>
+        Logout
+      </button>
+      {/* <FileImport onImport={importItems} /> */}
+
+      <button
+        onClick={undo}
+        disabled={history.length === 0}
+        style={styles.undoButton}
+      >
+        ↶ Undo
+      </button>
+
+      <button onClick={exportRanking} style={styles.exportButton}>
+        Export Ranking
+      </button>
+
+      {saving && <span> Saving...</span>}
+      <button
+        onClick={handleRandom}
+        disabled={isRandomizing}
+        style={styles.randomButton}
+      >
+        🎲 {isRandomizing ? "Picking..." : "Random"}
+      </button>
+
+      {randomResult && <div style={styles.randomResult}>{randomResult}</div>}
+      <div className='lists-container'>
+        <ItemList
+          title={`${available.length} Unranked`}
+          items={available}
+          listId='available'
+          draggedId={draggedId}
+          dropTargetId={dropTargetId}
+          onDragStart={handleDragStart}
+          onDragOverItem={handleDragOverItem}
+          onDragOverList={handleDragOverList}
+          onDrop={handleDrop}
+          ordered={false}
+          searchable={true}
+          onAdd={handleAdd}
+          onRename={handleRename}
+          onDelete={handleDelete}
+          editable={true}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+        />
+
+        <ItemList
+          title='Ranked'
+          items={ranked}
+          listId='ranked'
+          draggedId={draggedId}
+          dropTargetId={dropTargetId}
+          onDragStart={handleDragStart}
+          onDragOverItem={handleDragOverItem}
+          onDragOverList={handleDragOverList}
+          onDrop={handleDrop}
+          ordered={true}
+          searchable={false}
+          onAdd={handleAdd}
+          onRename={handleRename}
+          onDelete={handleDelete}
+          editable={false}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+        />
+      </div>
+    </main>
+  );
+}
+
+export default RankingPage;
+
+const styles = {
+  main: {
+    padding: "20px",
+  },
+
+  undoButton: {
+    marginTop: "15px",
+    marginBottom: "10px",
+    marginRight: "10px",
+    padding: "10px 18px",
+    fontSize: "16px",
+    fontWeight: 600,
+    borderRadius: "8px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    cursor: "pointer",
+    boxShadow: "var(--shadow)",
+  },
+
+  exportButton: {
+    padding: "10px 18px",
+    fontSize: "16px",
+    borderRadius: "8px",
+    border: "1px solid var(--border)",
+    background: "var(--bg)",
+    color: "var(--text-h)",
+    cursor: "pointer",
+  },
+  randomButton: {
+    marginTop: "15px",
+    marginBottom: "10px",
+    padding: "10px 18px",
+    fontSize: "16px",
+    fontWeight: 600,
+    borderRadius: "8px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    cursor: "pointer",
+  },
+
+  randomResult: {
+    marginBottom: "15px",
+    padding: "20px",
+    fontSize: "28px",
+    fontWeight: 700,
+    textAlign: "center" as const,
+    background: "var(--bg)",
+    borderRadius: "12px",
+    border: "1px solid var(--border)",
+    minHeight: "40px",
+  },
+  logoutButton: {
+    marginBottom: "10px",
+    padding: "10px 18px",
+    fontSize: "16px",
+    fontWeight: 600,
+    borderRadius: "8px",
+    border: "1px solid var(--border)",
+    background: "var(--bg)",
+    color: "var(--text-h)",
+    cursor: "pointer",
+  },
+} as const;
