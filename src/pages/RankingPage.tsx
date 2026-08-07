@@ -62,6 +62,9 @@ function RankingPage() {
 
     try {
       const data = await fetchList(listId);
+
+      if (!data) return;
+
       setList(data);
     } catch (err) {
       console.error(err);
@@ -329,7 +332,7 @@ function RankingPage() {
   return (
     <main style={styles.main}>
       <h1>Rank King</h1>
-      <h2>{list.name}</h2>
+      <h2>{list !== null ? list.name : "No list selected"}</h2>
       {/* <FileImport onImport={importItems} /> */}
 
       <button
