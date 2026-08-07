@@ -332,7 +332,7 @@ function RankingPage() {
   return (
     <main style={styles.main}>
       <h1>Rank King</h1>
-      <h2>{list !== null ? list.name : "No list selected"}</h2>
+      <h2>{list?.name ?? "No list selected"}</h2>
       {/* <FileImport onImport={importItems} /> */}
 
       <button
