@@ -39,7 +39,7 @@ function RankingPage() {
   }, [user]);
 
   async function loadItems() {
-    if (!user) return;
+    if (!user || !listId) return;
 
     setLoading(true);
 
@@ -84,7 +84,7 @@ function RankingPage() {
   // }
 
   async function persist(newItems: Item[]) {
-    if (!user) return;
+    if (!user || !listId) return;
 
     setSaving(true);
 
@@ -203,7 +203,7 @@ function RankingPage() {
   async function handleAdd(title: string) {
     const trimmed = title.trim();
 
-    if (!trimmed || !user) return;
+    if (!trimmed || !user || !listId) return;
 
     saveHistory();
 
@@ -299,6 +299,10 @@ function RankingPage() {
     link.click();
 
     URL.revokeObjectURL(url);
+  }
+
+  if (!listId) {
+    return <div>No list selected.</div>;
   }
 
   if (loading) {
