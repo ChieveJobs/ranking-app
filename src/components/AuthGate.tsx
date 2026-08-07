@@ -1,11 +1,12 @@
 // components/AuthGate.tsx
-import { useState, type ReactNode, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { Outlet } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 
 type Mode = "signIn" | "signUp";
 
-function AuthGate({ children }: { children: ReactNode }) {
+function AuthGate() {
   const { user, loading, signIn, signUp } = useAuth();
 
   const [mode, setMode] = useState<Mode>("signIn");
@@ -16,6 +17,7 @@ function AuthGate({ children }: { children: ReactNode }) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+
     setError(null);
     setSubmitting(true);
 
@@ -37,13 +39,13 @@ function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (user) {
-    return <>{children}</>;
+    return <Outlet />;
   }
 
   return (
     <div style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form}>
-        <h1 style={styles.title}>{mode === "signIn" ? "Log in" : "Sign up"}</h1>
+        <h2 style={styles.title}>{mode === "signIn" ? "Log in" : "Sign up"}</h2>
 
         <input
           type='email'

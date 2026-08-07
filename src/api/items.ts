@@ -2,13 +2,16 @@
 import { supabase } from "../lib/supabase";
 import type { Item } from "../types";
 
-export async function fetchItems(userId: string): Promise<Item[]> {
+export async function fetchItems(
+  userId: string,
+  listId: string,
+): Promise<Item[]> {
   const { data, error } = await supabase
     .from("items")
     .select("*")
     .eq("user_id", userId)
-    .order("rank")
-    .range(0, 2000);
+    .eq("list_id", listId)
+    .order("rank");
 
   if (error) throw error;
   return data ?? [];
@@ -16,11 +19,12 @@ export async function fetchItems(userId: string): Promise<Item[]> {
 
 export async function insertItem(
   userId: string,
-  item: Omit<Item, "id" | "user_id">,
+  listId: string,
+  item: Omit<Item, "id" | "user_id" | "list_id">,
 ): Promise<Item> {
   const { data, error } = await supabase
     .from("items")
-    .insert({ ...item, user_id: userId })
+    .insert({ ...item, user_id: userId, list_id: listId })
     .select()
     .single();
 
@@ -30,14 +34,16 @@ export async function insertItem(
 
 export async function upsertItems(
   userId: string,
+  listId: string,
   items: Item[],
 ): Promise<void> {
   const updates = items.map((item) => ({
     id: item.id,
     title: item.title,
-    list: item.list,
+    status: item.status,
     rank: item.rank,
     user_id: userId,
+    list_id: listId,
   }));
 
   const { error } = await supabase.from("items").upsert(updates);

@@ -6,9 +6,11 @@ import ItemList from "../components/ItemList";
 import type { Item } from "../types";
 import { fetchItems, insertItem, upsertItems, deleteItem } from "../api/items";
 import { useAuth } from "../context/AuthContext";
+import { useParams } from "react-router-dom";
 
 function RankingPage() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
+  const { listId } = useParams<{ listId: string }>();
 
   const [items, setItems] = useState<Item[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -23,12 +25,12 @@ function RankingPage() {
   >(null);
 
   const available = useMemo(
-    () => items.filter((item) => item.list === "available"),
+    () => items.filter((item) => item.status === "available"),
     [items],
   );
 
   const ranked = useMemo(
-    () => items.filter((item) => item.list === "ranked"),
+    () => items.filter((item) => item.status === "ranked"),
     [items],
   );
 
@@ -42,7 +44,7 @@ function RankingPage() {
     setLoading(true);
 
     try {
-      const data = await fetchItems(user.id);
+      const data = await fetchItems(user.id, listId);
       setItems(data);
     } catch (err) {
       console.error(err);
@@ -87,7 +89,7 @@ function RankingPage() {
     setSaving(true);
 
     try {
-      await upsertItems(user.id, newItems);
+      await upsertItems(user.id, listId, newItems);
     } catch (err) {
       console.error("Save error:", err);
     } finally {
@@ -152,7 +154,7 @@ function RankingPage() {
 
       const overItem = prev.find((x) => x.id === overId);
 
-      const targetList = (overItem?.list ?? overId) as "available" | "ranked";
+      const targetList = (overItem?.status ?? overId) as "available" | "ranked";
 
       const withoutActive = prev.filter((x) => x.id !== activeId);
 
@@ -164,7 +166,7 @@ function RankingPage() {
         let lastIndex = -1;
 
         withoutActive.forEach((item, index) => {
-          if (item.list === targetList) {
+          if (item.status === targetList) {
             lastIndex = index;
           }
         });
@@ -176,7 +178,7 @@ function RankingPage() {
 
       next.splice(insertAt, 0, {
         ...activeItem,
-        list: targetList,
+        status: targetList,
       });
 
       let availableRank = 0;
@@ -184,7 +186,7 @@ function RankingPage() {
 
       const updated = next.map((item) => ({
         ...item,
-        rank: item.list === "available" ? availableRank++ : rankedRank++,
+        rank: item.status === "available" ? availableRank++ : rankedRank++,
       }));
 
       persist(updated);
@@ -207,12 +209,12 @@ function RankingPage() {
 
     const newItem = {
       title: trimmed,
-      list: "available" as const,
+      status: "available" as const,
       rank: available.length,
     };
 
     try {
-      const data = await insertItem(user.id, newItem);
+      const data = await insertItem(user.id, listId, newItem);
       setItems((prev) => [...prev, data]);
     } catch (err) {
       console.error(err);
@@ -247,7 +249,7 @@ function RankingPage() {
 
     const reranked = updated.map((item) => ({
       ...item,
-      rank: item.list === "available" ? availableRank++ : rankedRank++,
+      rank: item.status === "available" ? availableRank++ : rankedRank++,
     }));
 
     setItems(reranked);
@@ -306,9 +308,6 @@ function RankingPage() {
   return (
     <main style={styles.main}>
       <h1>Rank King</h1>
-      <button onClick={signOut} style={styles.logoutButton}>
-        Logout
-      </button>
       {/* <FileImport onImport={importItems} /> */}
 
       <button
@@ -337,7 +336,7 @@ function RankingPage() {
         <ItemList
           title={`${available.length} Unranked`}
           items={available}
-          listId='available'
+          statusId='available'
           draggedId={draggedId}
           dropTargetId={dropTargetId}
           onDragStart={handleDragStart}
@@ -357,7 +356,7 @@ function RankingPage() {
         <ItemList
           title='Ranked'
           items={ranked}
-          listId='ranked'
+          statusId='ranked'
           draggedId={draggedId}
           dropTargetId={dropTargetId}
           onDragStart={handleDragStart}
@@ -432,16 +431,5 @@ const styles = {
     borderRadius: "12px",
     border: "1px solid var(--border)",
     minHeight: "40px",
-  },
-  logoutButton: {
-    marginBottom: "10px",
-    padding: "10px 18px",
-    fontSize: "16px",
-    fontWeight: 600,
-    borderRadius: "8px",
-    border: "1px solid var(--border)",
-    background: "var(--bg)",
-    color: "var(--text-h)",
-    cursor: "pointer",
   },
 } as const;

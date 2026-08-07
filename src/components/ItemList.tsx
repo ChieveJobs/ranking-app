@@ -6,12 +6,12 @@ import type { Item } from "../types";
 type Props = {
   title: string;
   items: Item[];
-  listId: "available" | "ranked";
+  statusId: "available" | "ranked";
   draggedId: Item["id"] | null;
   dropTargetId: Item["id"] | string | null;
   onDragStart: (id: Item["id"]) => void;
   onDragOverItem: (id: Item["id"]) => void;
-  onDragOverList: (listId: "available" | "ranked") => void;
+  onDragOverList: (statusId: "available" | "ranked") => void;
   onDrop: () => void;
   ordered: boolean;
   searchable: boolean;
@@ -26,7 +26,7 @@ type Props = {
 function ItemList({
   title,
   items,
-  listId,
+  statusId,
   draggedId,
   dropTargetId,
   onDragStart,
@@ -56,7 +56,7 @@ function ItemList({
   }
 
   const isOver =
-    dropTargetId === listId || items.some((item) => item.id === dropTargetId);
+    dropTargetId === statusId || items.some((item) => item.id === dropTargetId);
 
   const displayedItems = useMemo(() => {
     let result = items;
@@ -76,12 +76,12 @@ function ItemList({
 
   return (
     <div
-      data-list-id={listId}
+      data-list-id={statusId}
       style={{
         ...styles.container,
         ...(isOver ? styles.containerOver : {}),
       }}
-      onPointerMove={() => onDragOverList(listId)}
+      onPointerMove={() => onDragOverList(statusId)}
       onPointerUp={() => onDrop()}
     >
       <h2 style={styles.title}>{title}</h2>
@@ -165,7 +165,7 @@ function ItemList({
         ))}
 
         {displayedItems.length === 0 && (
-          <div data-list-id={listId} style={styles.empty}>
+          <div data-list-id={statusId} style={styles.empty}>
             Drop items here
           </div>
         )}

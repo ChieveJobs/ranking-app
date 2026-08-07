@@ -1,6 +1,6 @@
 export type Item = {
   id: string;
   title: string;
-  list: "available" | "ranked";
+  status: "available" | "ranked";
   rank: number;
 };
