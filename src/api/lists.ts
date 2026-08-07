@@ -19,6 +19,18 @@ export async function fetchLists(userId: string): Promise<RankingList[]> {
   return data ?? [];
 }
 
+export async function fetchList(listId: string): Promise<RankingList | null> {
+  const { data, error } = await supabase
+    .from("lists")
+    .select("*")
+    .eq("id", listId)
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
 export async function createList(
   userId: string,
   name: string,

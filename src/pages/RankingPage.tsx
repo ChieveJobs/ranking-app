@@ -7,11 +7,12 @@ import type { Item } from "../types";
 import { fetchItems, insertItem, upsertItems, deleteItem } from "../api/items";
 import { useAuth } from "../context/AuthContext";
 import { useParams } from "react-router-dom";
+import { fetchList, type RankingList } from "../api/lists";
 
 function RankingPage() {
   const { user } = useAuth();
   const { listId } = useParams<{ listId: string }>();
-
+  const [list, setList] = useState<RankingList>();
   const [items, setItems] = useState<Item[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [history, setHistory] = useState<Item[][]>([]);
@@ -36,6 +37,7 @@ function RankingPage() {
 
   useEffect(() => {
     if (user) loadItems();
+    if (listId) loadList();
   }, [user]);
 
   async function loadItems() {
@@ -46,6 +48,21 @@ function RankingPage() {
     try {
       const data = await fetchItems(user.id, listId);
       setItems(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadList() {
+    if (!user || !listId) return;
+
+    setLoading(true);
+
+    try {
+      const data = await fetchList(listId);
+      setList(data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -312,6 +329,7 @@ function RankingPage() {
   return (
     <main style={styles.main}>
       <h1>Rank King</h1>
+      <h2>{list.name}</h2>
       {/* <FileImport onImport={importItems} /> */}
 
       <button
