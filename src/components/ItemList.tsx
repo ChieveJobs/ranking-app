@@ -14,6 +14,7 @@ type Props = {
   onDragOverList: (statusId: "available" | "ranked") => void;
   onDrop: () => void;
   ordered: boolean;
+  addable: boolean;
   searchable: boolean;
   onAdd: (title: string) => void;
   onRename: (id: Item["id"], title: string) => void; // add this
@@ -34,6 +35,7 @@ function ItemList({
   onDragOverList,
   onDrop,
   ordered,
+  addable,
   searchable,
   onAdd,
   onRename, // add thise
@@ -88,62 +90,61 @@ function ItemList({
 
       {searchable && (
         <>
-          {adding ? (
-            <div style={styles.addRow}>
-              <input
-                autoFocus
-                placeholder='Game title...'
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") addItem();
-                  if (e.key === "Escape") {
-                    setAdding(false);
-                    setNewTitle("");
-                  }
-                }}
-                style={styles.search}
-              />
-
-              <button style={styles.acceptButton} onClick={addItem}>
-                ✓
-              </button>
-
-              <button
-                style={styles.cancelButton}
-                onClick={() => {
-                  setAdding(false);
-                  setNewTitle("");
-                }}
-              >
-                ✕
-              </button>
-            </div>
-          ) : (
-            <>
-              <button style={styles.addButton} onClick={() => setAdding(true)}>
-                ➕ Add Game
-              </button>
-
-              <div style={styles.searchContainer}>
+          {addable &&
+            (adding ? (
+              <div style={styles.addRow}>
                 <input
-                  placeholder='Search...'
-                  value={searchTerm}
-                  onChange={(e) => onSearchChange(e.target.value)}
+                  autoFocus
+                  placeholder='Game title...'
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addItem();
+                    if (e.key === "Escape") {
+                      setAdding(false);
+                      setNewTitle("");
+                    }
+                  }}
                   style={styles.search}
                 />
 
-                {searchTerm && (
-                  <button
-                    onClick={() => onSearchChange("")}
-                    style={styles.clearButton}
-                  >
-                    ✕
-                  </button>
-                )}
+                <button style={styles.acceptButton} onClick={addItem}>
+                  ✓
+                </button>
+
+                <button
+                  style={styles.cancelButton}
+                  onClick={() => {
+                    setAdding(false);
+                    setNewTitle("");
+                  }}
+                >
+                  ✕
+                </button>
               </div>
-            </>
-          )}
+            ) : (
+              <button style={styles.addButton} onClick={() => setAdding(true)}>
+                ➕ Add Game
+              </button>
+            ))}
+
+          <div style={styles.searchContainer}>
+            <input
+              placeholder='Search...'
+              value={searchTerm}
+              onChange={(e) => onSearchChange(e.target.value)}
+              style={styles.search}
+            />
+
+            {searchTerm && (
+              <button
+                onClick={() => onSearchChange("")}
+                style={styles.clearButton}
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </>
       )}
 

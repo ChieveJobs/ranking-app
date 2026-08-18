@@ -14,7 +14,8 @@ function RankingPage() {
   const { listId } = useParams<{ listId: string }>();
   const [list, setList] = useState<RankingList>();
   const [items, setItems] = useState<Item[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [availableSearchTerm, setAvailableSearchTerm] = useState("");
+  const [rankedSearchTerm, setRankedSearchTerm] = useState("");
   const [history, setHistory] = useState<Item[][]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,7 +39,7 @@ function RankingPage() {
   useEffect(() => {
     if (user) loadItems();
     if (listId) loadList();
-  }, [user]);
+  }, [user, listId, loadItems, loadList]);
 
   async function loadItems() {
     if (!user || !listId) return;
@@ -212,8 +213,8 @@ function RankingPage() {
       persist(updated);
 
       if (targetList === "ranked") {
-        setSearchTerm("");
-        setRandomResult(null); // optional
+        setAvailableSearchTerm("");
+        setRandomResult(null);
       }
 
       return updated;
@@ -300,7 +301,7 @@ function RankingPage() {
 
         setRandomResult(finalItem.title);
         setIsRandomizing(false);
-        setSearchTerm(finalItem.title);
+        setAvailableSearchTerm(finalItem.title);
       }
     }, 100);
   }
@@ -370,12 +371,13 @@ function RankingPage() {
           onDrop={handleDrop}
           ordered={false}
           searchable={true}
+          addable={true}
           onAdd={handleAdd}
           onRename={handleRename}
           onDelete={handleDelete}
           editable={true}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
+          searchTerm={availableSearchTerm}
+          onSearchChange={setAvailableSearchTerm}
         />
 
         <ItemList
@@ -389,13 +391,14 @@ function RankingPage() {
           onDragOverList={handleDragOverList}
           onDrop={handleDrop}
           ordered={true}
-          searchable={false}
+          searchable={true}
+          addable={false}
           onAdd={handleAdd}
           onRename={handleRename}
           onDelete={handleDelete}
           editable={false}
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
+          searchTerm={rankedSearchTerm}
+          onSearchChange={setRankedSearchTerm}
         />
       </div>
     </main>
