@@ -39,7 +39,7 @@ function RankingPage() {
   useEffect(() => {
     if (user) loadItems();
     if (listId) loadList();
-  }, [user, listId, loadItems, loadList]);
+  }, [user, listId]);
 
   async function loadItems() {
     if (!user || !listId) return;
