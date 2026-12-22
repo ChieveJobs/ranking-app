@@ -9,10 +9,8 @@ type Props = {
   statusId: "available" | "ranked";
   draggedId: Item["id"] | null;
   dropTargetId: Item["id"] | string | null;
-  onDragStart: (id: Item["id"]) => void;
-  onDragOverItem: (id: Item["id"]) => void;
-  onDragOverList: (statusId: "available" | "ranked") => void;
-  onDrop: () => void;
+  dropPosition: "before" | "after" | null;
+  onDragStart: (id: Item["id"], e: React.PointerEvent) => void;
   ordered: boolean;
   addable: boolean;
   searchable: boolean;
@@ -30,10 +28,8 @@ function ItemList({
   statusId,
   draggedId,
   dropTargetId,
+  dropPosition,
   onDragStart,
-  onDragOverItem,
-  onDragOverList,
-  onDrop,
   ordered,
   addable,
   searchable,
@@ -83,8 +79,6 @@ function ItemList({
         ...styles.container,
         ...(isOver ? styles.containerOver : {}),
       }}
-      onPointerMove={() => onDragOverList(statusId)}
-      onPointerUp={() => onDrop()}
     >
       <h2 style={styles.title}>{title}</h2>
 
@@ -105,7 +99,7 @@ function ItemList({
                       setNewTitle("");
                     }
                   }}
-                  style={styles.search}
+                  style={{ ...styles.search, flex: 1, minWidth: 0 }}
                 />
 
                 <button style={styles.acceptButton} onClick={addItem}>
@@ -155,9 +149,8 @@ function ItemList({
             item={item}
             isDragging={draggedId === item.id}
             isDropTarget={dropTargetId === item.id}
+            dropPosition={dropTargetId === item.id ? dropPosition : null}
             onDragStart={onDragStart}
-            onDragOverItem={onDragOverItem}
-            onDrop={onDrop}
             ordered={ordered}
             onRename={onRename}
             onDelete={onDelete}
@@ -179,20 +172,19 @@ export default ItemList;
 
 const styles = {
   container: {
-    width: "40%",
-    minWidth: "300px",
-    height: "80vh",
+    flex: "1 1 0",
+    minWidth: "0",
+    height: "calc(100dvh - 250px)",
+    minHeight: "440px",
     display: "flex",
     flexDirection: "column" as const,
-    margin: "20px",
     padding: "20px",
-    paddingRight: "8px", // reserve space for scrolling
     background: "var(--code-bg)",
-    borderRadius: "12px",
+    borderRadius: "var(--radius)",
     border: "1px solid var(--border)",
     boxShadow: "var(--shadow)",
     overflow: "hidden",
-    transition: "all 0.2s ease",
+    transition: "border-color 0.2s ease, background 0.2s ease",
   },
 
   containerOver: {
@@ -219,12 +211,13 @@ const styles = {
 
   listBody: {
     flex: 1,
+    minHeight: 0,
     overflowY: "auto" as const,
     overflowX: "hidden" as const,
     WebkitOverflowScrolling: "touch" as const,
     touchAction: "pan-y" as const,
-    paddingRight: "100px", // dedicated scroll area
-    marginRight: "-4px", // keeps visual alignment
+    paddingRight: "4px",
+    paddingBottom: "4px",
   },
 
   empty: {
@@ -253,24 +246,29 @@ const styles = {
 
   addRow: {
     display: "flex",
+    alignItems: "center",
     gap: "8px",
     marginBottom: "12px",
   },
 
   acceptButton: {
+    flexShrink: 0,
     border: "none",
     background: "transparent",
-    color: "green",
-    fontSize: "20px",
+    color: "var(--accent)",
+    fontSize: "18px",
     cursor: "pointer",
+    padding: "8px",
   },
 
   cancelButton: {
+    flexShrink: 0,
     border: "none",
     background: "transparent",
-    color: "red",
-    fontSize: "20px",
+    color: "var(--danger)",
+    fontSize: "18px",
     cursor: "pointer",
+    padding: "8px",
   },
   searchContainer: {
     position: "relative" as const,

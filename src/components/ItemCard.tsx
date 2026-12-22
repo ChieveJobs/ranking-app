@@ -5,9 +5,8 @@ type Props = {
   item: Item;
   isDragging: boolean;
   isDropTarget: boolean;
-  onDragStart: (id: Item["id"]) => void;
-  onDragOverItem: (id: Item["id"]) => void;
-  onDrop: () => void;
+  dropPosition: "before" | "after" | null;
+  onDragStart: (id: Item["id"], e: React.PointerEvent) => void;
   ordered: boolean;
   onRename: (id: Item["id"], title: string) => void;
   onDelete: (id: Item["id"]) => void;
@@ -18,9 +17,8 @@ function ItemCard({
   item,
   isDragging,
   isDropTarget,
+  dropPosition,
   onDragStart,
-  onDragOverItem,
-  onDrop,
   ordered,
   onRename,
   onDelete,
@@ -46,19 +44,18 @@ function ItemCard({
 
   return (
     <div
+      className={`item-card${isDragging ? " is-dragging" : ""}`}
       data-item-id={item.id}
-      onPointerDown={() => {
-        if (!editing) onDragStart(item.id);
-      }}
-      onPointerMove={() => {
-        if (!editing) onDragOverItem(item.id);
-      }}
-      onPointerUp={() => {
-        if (!editing) onDrop();
+      onPointerDown={(e) => {
+        if (!editing) onDragStart(item.id, e);
       }}
       style={{
         ...styles.card,
         ...(isDropTarget ? styles.cardOver : {}),
+        ...(isDropTarget && dropPosition === "before"
+          ? styles.dropBefore
+          : {}),
+        ...(isDropTarget && dropPosition === "after" ? styles.dropAfter : {}),
         ...(isDragging ? styles.cardDragging : {}),
       }}
     >
@@ -94,16 +91,19 @@ function ItemCard({
           <span style={styles.title}>{item.title}</span>
 
           {editable && (
-            <div style={styles.actions}>
+            <div className='card-actions' style={styles.actions}>
               <button
+                className='card-action-btn'
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setEditing(true)}
                 style={styles.editButton}
+                aria-label={`Edit ${item.title}`}
               >
                 ✏️
               </button>
 
               <button
+                className='card-action-btn delete'
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => {
                   if (window.confirm(`Delete "${item.title}"?`)) {
@@ -111,6 +111,7 @@ function ItemCard({
                   }
                 }}
                 style={styles.deleteButton}
+                aria-label={`Delete ${item.title}`}
               >
                 🗑️
               </button>
@@ -128,11 +129,12 @@ const styles = {
   card: {
     display: "flex",
     alignItems: "center",
+    gap: "10px",
     background: "var(--bg)",
     border: "1px solid",
     borderColor: "var(--border)",
     borderRadius: "10px",
-    padding: "12px 14px",
+    padding: "11px 12px",
     marginBottom: "8px",
     color: "var(--text-h)",
     cursor: "grab",
@@ -146,23 +148,41 @@ const styles = {
     background: "var(--accent-bg)",
   },
 
+  // Accent line on the edge the dragged item will land on.
+  dropBefore: {
+    boxShadow: "0 -3px 0 var(--accent), 0 1px 2px rgba(0,0,0,0.05)",
+  },
+
+  dropAfter: {
+    boxShadow: "0 3px 0 var(--accent), 0 1px 2px rgba(0,0,0,0.05)",
+  },
+
   cardDragging: {
     opacity: 0.45,
+    cursor: "grabbing",
   },
 
   rank: {
     flexShrink: 0,
-    minWidth: "32px",
+    minWidth: "34px",
+    padding: "2px 7px",
+    borderRadius: "999px",
+    background: "var(--accent-bg)",
     color: "var(--accent)",
-    fontWeight: 600,
+    fontWeight: 700,
+    fontSize: "13px",
+    textAlign: "center" as const,
   },
 
   title: {
     flex: 1,
+    minWidth: 0,
+    overflowWrap: "anywhere" as const,
   },
 
   input: {
     flex: 1,
+    minWidth: 0,
     background: "var(--bg)",
     color: "var(--text-h)",
     border: "1px solid var(--accent)",
@@ -172,11 +192,10 @@ const styles = {
   },
 
   editButton: {
-    marginLeft: "auto",
     border: "none",
     background: "transparent",
     cursor: "pointer",
-    fontSize: "16px",
+    fontSize: "15px",
     padding: "6px",
   },
 
@@ -199,16 +218,17 @@ const styles = {
   },
   actions: {
     display: "flex",
-    gap: "20px",
+    gap: "2px",
     marginLeft: "auto",
+    flexShrink: 0,
   },
 
   deleteButton: {
     border: "none",
     background: "transparent",
     cursor: "pointer",
-    fontSize: "16px",
+    fontSize: "15px",
     padding: "6px",
-    color: "#d32f2f",
+    color: "var(--text)",
   },
 } as const;

@@ -44,7 +44,13 @@ export default function LoginPage() {
   return (
     <div style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form}>
+        <p style={styles.eyebrow}>Rank King</p>
         <h1 style={styles.title}>{mode === "signIn" ? "Log in" : "Sign up"}</h1>
+        <p style={styles.subtitle}>
+          {mode === "signIn"
+            ? "Welcome back — pick up your rankings."
+            : "Create an account to start ranking."}
+        </p>
 
         <input
           type='email'
@@ -94,49 +100,70 @@ export default function LoginPage() {
 
 const styles = {
   container: {
+    flex: 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: "100vh",
+    padding: "32px 16px",
   },
 
   form: {
     display: "flex",
     flexDirection: "column" as const,
     gap: "12px",
-    width: "320px",
-    padding: "24px",
+    width: "100%",
+    maxWidth: "360px",
+    padding: "28px",
     background: "var(--code-bg)",
-    borderRadius: "12px",
+    borderRadius: "var(--radius)",
     border: "1px solid var(--border)",
     boxShadow: "var(--shadow)",
   },
 
+  eyebrow: {
+    margin: 0,
+    fontSize: "12px",
+    fontWeight: 700,
+    letterSpacing: "0.1em",
+    textTransform: "uppercase" as const,
+    color: "var(--accent)",
+  },
+
   title: {
     margin: 0,
-    marginBottom: "8px",
+    fontSize: "26px",
     color: "var(--text-h)",
   },
 
-  input: {
-    padding: "10px",
-    borderRadius: "8px",
-    border: "1px solid var(--border)",
-    background: "var(--bg)",
+  subtitle: {
+    margin: "0 0 8px",
+    fontSize: "15px",
     color: "var(--text)",
   },
 
+  input: {
+    width: "100%",
+    padding: "11px 12px",
+    borderRadius: "9px",
+    border: "1px solid var(--border)",
+    background: "var(--bg)",
+    color: "var(--text-h)",
+  },
+
   error: {
-    color: "#d32f2f",
+    padding: "10px 12px",
+    borderRadius: "8px",
+    background: "var(--danger-bg)",
+    color: "var(--danger)",
     fontSize: "14px",
   },
 
   button: {
-    padding: "10px",
-    borderRadius: "8px",
-    border: "1px solid " + "var(--accent)",
-    background: "var(--accent-bg)",
-    color: "var(--accent)",
+    padding: "11px",
+    borderRadius: "9px",
+    border: "1px solid var(--accent)",
+    background: "var(--accent)",
+    color: "var(--bg)",
     fontWeight: 600,
     cursor: "pointer",
   },
