@@ -1,5 +1,5 @@
 // App.tsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 // import FileImport from "./components/FileImport";
 import ItemList from "../components/ItemList";
@@ -25,6 +25,34 @@ function RankingPage() {
   const [dropTargetId, setDropTargetId] = useState<
     Item["id"] | "available" | "ranked" | null
   >(null);
+  const [dropPosition, setDropPosition] = useState<"before" | "after" | null>(
+    null,
+  );
+
+  // Authoritative drag state, kept in a ref so pointerup can read the latest
+  // target without waiting for a re-render. `dragGhost` is the renderable
+  // copy of the same data (position updated via requestAnimationFrame).
+  type DragState = {
+    id: Item["id"];
+    startX: number;
+    startY: number;
+    x: number;
+    y: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    active: boolean;
+    dropTargetId: Item["id"] | "available" | "ranked" | null;
+    dropPosition: "before" | "after" | null;
+  };
+  const dragRef = useRef<DragState | null>(null);
+  const ghostRaf = useRef<number | null>(null);
+  const [dragGhost, setDragGhost] = useState<DragState | null>(null);
+  const itemsRef = useRef<Item[]>(items);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const available = useMemo(
     () => items.filter((item) => item.status === "available"),
@@ -118,107 +146,183 @@ function RankingPage() {
     }
   }
 
-  function handlePointerMove(e: PointerEvent) {
-    const element = document.elementFromPoint(e.clientX, e.clientY);
+  function scheduleGhostUpdate() {
+    if (ghostRaf.current !== null) return;
+    ghostRaf.current = requestAnimationFrame(() => {
+      ghostRaf.current = null;
+      const drag = dragRef.current;
+      if (drag?.active) setDragGhost({ ...drag });
+    });
+  }
 
+  function updateDropTarget(e: PointerEvent) {
+    const drag = dragRef.current;
+    if (!drag) return;
+
+    const element = document.elementFromPoint(e.clientX, e.clientY);
     const card = element?.closest("[data-item-id]");
 
     if (card) {
-      setDropTargetId(card.getAttribute("data-item-id") as Item["id"]);
+      const targetId = card.getAttribute("data-item-id") as Item["id"];
+      if (targetId === drag.id) {
+        // Hovering the card being dragged: keep it as the target so the
+        // drop is a no-op instead of falling through to "end of column".
+        if (drag.dropTargetId !== drag.id) {
+          drag.dropTargetId = drag.id;
+          drag.dropPosition = null;
+          setDropTargetId(drag.id);
+          setDropPosition(null);
+        }
+        return;
+      }
+      const rect = card.getBoundingClientRect();
+      const position =
+        e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+      if (drag.dropTargetId !== targetId || drag.dropPosition !== position) {
+        drag.dropTargetId = targetId;
+        drag.dropPosition = position;
+        setDropTargetId(targetId);
+        setDropPosition(position);
+      }
       return;
     }
 
-    const list = element?.closest("[data-list-id]");
-
-    if (list) {
-      setDropTargetId(
-        list.getAttribute("data-list-id") as "available" | "ranked",
-      );
+    const listEl = element?.closest("[data-list-id]");
+    if (listEl) {
+      const target = listEl.getAttribute("data-list-id") as
+        | "available"
+        | "ranked";
+      if (drag.dropTargetId !== target) {
+        drag.dropTargetId = target;
+        drag.dropPosition = null;
+        setDropTargetId(target);
+        setDropPosition(null);
+      }
     }
   }
 
-  function handleDragStart(id: Item["id"]) {
-    setDraggedId(id);
-    window.addEventListener("pointermove", handlePointerMove);
-  }
+  function handlePointerMove(e: PointerEvent) {
+    const drag = dragRef.current;
+    if (!drag) return;
 
-  function handleDragOverItem(id: Item["id"]) {
-    setDropTargetId(id);
-  }
+    drag.x = e.clientX;
+    drag.y = e.clientY;
 
-  function handleDragOverList(listId: "available" | "ranked") {
-    setDropTargetId((current) => {
-      const isCard = items.some((item) => item.id === current);
-      return isCard ? current : listId;
-    });
-  }
-
-  function handleDrop() {
-    window.removeEventListener("pointermove", handlePointerMove);
-
-    const activeId = draggedId;
-    const overId = dropTargetId;
-
-    setDraggedId(null);
-    setDropTargetId(null);
-
-    if (!activeId || !overId || activeId === overId) {
-      return;
+    // Don't start the drag (or show the ghost) until the pointer actually
+    // moves, so a plain click doesn't flash a ghost.
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 5) {
+        return;
+      }
+      drag.active = true;
+      setDraggedId(drag.id);
+      document.body.style.cursor = "grabbing";
+      setDragGhost({ ...drag });
     }
+
+    updateDropTarget(e);
+    scheduleGhostUpdate();
+  }
+
+  function applyDrop(
+    activeId: Item["id"],
+    overId: Item["id"] | "available" | "ranked",
+    position: "before" | "after" | null,
+  ) {
+    const prev = itemsRef.current;
+    const activeItem = prev.find((x) => x.id === activeId);
+    if (!activeItem) return;
+
+    const overItem = prev.find((x) => x.id === overId);
+    const targetList = (overItem?.status ?? overId) as "available" | "ranked";
+    const withoutActive = prev.filter((x) => x.id !== activeId);
+
+    let insertAt = withoutActive.length;
+
+    if (overItem) {
+      const index = withoutActive.findIndex((x) => x.id === overItem.id);
+      insertAt = position === "after" ? index + 1 : index;
+    } else {
+      let lastIndex = -1;
+      withoutActive.forEach((item, index) => {
+        if (item.status === targetList) lastIndex = index;
+      });
+      insertAt = lastIndex + 1;
+    }
+
+    const next = [...withoutActive];
+    next.splice(insertAt, 0, { ...activeItem, status: targetList });
+
+    let availableRank = 0;
+    let rankedRank = 0;
+    const updated = next.map((item) => ({
+      ...item,
+      rank: item.status === "available" ? availableRank++ : rankedRank++,
+    }));
 
     saveHistory();
+    setItems(updated);
+    persist(updated);
 
-    setItems((prev) => {
-      const activeItem = prev.find((x) => x.id === activeId);
+    if (targetList === "ranked") {
+      setAvailableSearchTerm("");
+      setRandomResult(null);
+    }
+  }
 
-      if (!activeItem) return prev;
+  function endDrag(commit: boolean) {
+    const drag = dragRef.current;
+    if (!drag) return;
 
-      const overItem = prev.find((x) => x.id === overId);
+    window.removeEventListener("pointermove", handlePointerMove);
+    window.removeEventListener("pointerup", handlePointerUp);
+    window.removeEventListener("pointercancel", handlePointerCancel);
+    if (ghostRaf.current !== null) {
+      cancelAnimationFrame(ghostRaf.current);
+      ghostRaf.current = null;
+    }
+    dragRef.current = null;
+    document.body.style.cursor = "";
+    setDraggedId(null);
+    setDropTargetId(null);
+    setDropPosition(null);
+    setDragGhost(null);
 
-      const targetList = (overItem?.status ?? overId) as "available" | "ranked";
+    if (commit && drag.active && drag.dropTargetId && drag.dropTargetId !== drag.id) {
+      applyDrop(drag.id, drag.dropTargetId, drag.dropPosition);
+    }
+  }
 
-      const withoutActive = prev.filter((x) => x.id !== activeId);
+  function handlePointerUp(e: PointerEvent) {
+    if (dragRef.current?.active) e.preventDefault();
+    endDrag(true);
+  }
 
-      let insertAt = withoutActive.length;
+  function handlePointerCancel() {
+    endDrag(false);
+  }
 
-      if (overItem) {
-        insertAt = withoutActive.findIndex((x) => x.id === overItem.id);
-      } else {
-        let lastIndex = -1;
+  function handleDragStart(id: Item["id"], e: React.PointerEvent) {
+    if (dragRef.current) return;
 
-        withoutActive.forEach((item, index) => {
-          if (item.status === targetList) {
-            lastIndex = index;
-          }
-        });
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    dragRef.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+      active: false,
+      dropTargetId: null,
+      dropPosition: null,
+    };
 
-        insertAt = lastIndex + 1;
-      }
-
-      const next = [...withoutActive];
-
-      next.splice(insertAt, 0, {
-        ...activeItem,
-        status: targetList,
-      });
-
-      let availableRank = 0;
-      let rankedRank = 0;
-
-      const updated = next.map((item) => ({
-        ...item,
-        rank: item.status === "available" ? availableRank++ : rankedRank++,
-      }));
-
-      persist(updated);
-
-      if (targetList === "ranked") {
-        setAvailableSearchTerm("");
-        setRandomResult(null);
-      }
-
-      return updated;
-    });
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
   }
 
   async function handleAdd(title: string) {
@@ -332,32 +436,48 @@ function RankingPage() {
 
   return (
     <main style={styles.main}>
-      <h1>Rank King</h1>
-      <h2>{list?.name ?? "No list selected"}</h2>
-      {/* <FileImport onImport={importItems} /> */}
+      <header style={styles.header}>
+        <div style={styles.heading}>
+          <p style={styles.eyebrow}>Rank King</p>
+          <h1>{list?.name ?? "No list selected"}</h1>
+        </div>
 
-      <button
-        onClick={undo}
-        disabled={history.length === 0}
-        style={styles.undoButton}
-      >
-        ↶ Undo
-      </button>
+        <div style={styles.toolbar}>
+          <button
+            onClick={undo}
+            disabled={history.length === 0}
+            style={styles.undoButton}
+          >
+            ↶ Undo
+          </button>
 
-      <button onClick={exportRanking} style={styles.exportButton}>
-        Export Ranking
-      </button>
+          <button onClick={exportRanking} style={styles.exportButton}>
+            Export Ranking
+          </button>
 
-      {saving && <span> Saving...</span>}
-      <button
-        onClick={handleRandom}
-        disabled={isRandomizing}
-        style={styles.randomButton}
-      >
-        🎲 {isRandomizing ? "Picking..." : "Random"}
-      </button>
+          <button
+            onClick={handleRandom}
+            disabled={isRandomizing}
+            style={styles.randomButton}
+          >
+            🎲 {isRandomizing ? "Picking..." : "Random"}
+          </button>
 
-      {randomResult && <div style={styles.randomResult}>{randomResult}</div>}
+          {saving && (
+            <span style={styles.saving}>
+              <span style={styles.savingDot} />
+              Saving…
+            </span>
+          )}
+        </div>
+      </header>
+
+      {randomResult && (
+        <div style={styles.randomResult}>
+          <span style={styles.randomLabel}>Random pick</span>
+          <span>{randomResult}</span>
+        </div>
+      )}
       <div className='lists-container'>
         <ItemList
           title={`${available.length} Unranked`}
@@ -365,10 +485,8 @@ function RankingPage() {
           statusId='available'
           draggedId={draggedId}
           dropTargetId={dropTargetId}
+          dropPosition={dropPosition}
           onDragStart={handleDragStart}
-          onDragOverItem={handleDragOverItem}
-          onDragOverList={handleDragOverList}
-          onDrop={handleDrop}
           ordered={false}
           searchable={true}
           addable={true}
@@ -386,10 +504,8 @@ function RankingPage() {
           statusId='ranked'
           draggedId={draggedId}
           dropTargetId={dropTargetId}
+          dropPosition={dropPosition}
           onDragStart={handleDragStart}
-          onDragOverItem={handleDragOverItem}
-          onDragOverList={handleDragOverList}
-          onDrop={handleDrop}
           ordered={true}
           searchable={true}
           addable={false}
@@ -401,6 +517,28 @@ function RankingPage() {
           onSearchChange={setRankedSearchTerm}
         />
       </div>
+
+      {dragGhost &&
+        (() => {
+          const ghostItem = items.find((item) => item.id === dragGhost.id);
+          if (!ghostItem) return null;
+          return (
+            <div
+              aria-hidden='true'
+              style={{
+                ...styles.ghost,
+                left: dragGhost.x - dragGhost.offsetX,
+                top: dragGhost.y - dragGhost.offsetY,
+                width: dragGhost.width,
+              }}
+            >
+              {ghostItem.status === "ranked" && (
+                <span style={styles.ghostRank}>{ghostItem.rank + 1}</span>
+              )}
+              <span style={styles.ghostTitle}>{ghostItem.title}</span>
+            </div>
+          );
+        })()}
     </main>
   );
 }
@@ -409,40 +547,94 @@ export default RankingPage;
 
 const styles = {
   main: {
-    padding: "20px",
+    flex: 1,
+    display: "flex",
+    flexDirection: "column" as const,
+    maxWidth: "1280px",
+    width: "100%",
+    margin: "0 auto",
+    padding: "28px 24px 0",
+  },
+
+  header: {
+    display: "flex",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    flexWrap: "wrap" as const,
+    gap: "16px",
+    marginBottom: "20px",
+  },
+
+  heading: {
+    minWidth: 0,
+  },
+
+  eyebrow: {
+    margin: "0 0 4px",
+    fontSize: "13px",
+    fontWeight: 700,
+    letterSpacing: "0.08em",
+    textTransform: "uppercase" as const,
+    color: "var(--accent)",
+  },
+
+  toolbar: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap" as const,
+    gap: "8px",
+  },
+
+  saving: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "7px",
+    padding: "8px 12px",
+    fontSize: "14px",
+    color: "var(--text)",
+  },
+
+  savingDot: {
+    width: "8px",
+    height: "8px",
+    borderRadius: "50%",
+    background: "var(--accent)",
+  },
+
+  buttonBase: {
+    padding: "9px 16px",
+    fontSize: "15px",
+    fontWeight: 600,
+    borderRadius: "9px",
+    cursor: "pointer",
   },
 
   undoButton: {
-    marginTop: "15px",
-    marginBottom: "10px",
-    marginRight: "10px",
-    padding: "10px 18px",
-    fontSize: "16px",
+    padding: "9px 16px",
+    fontSize: "15px",
     fontWeight: 600,
-    borderRadius: "8px",
+    borderRadius: "9px",
     border: "1px solid var(--accent)",
     background: "var(--accent-bg)",
     color: "var(--accent)",
     cursor: "pointer",
-    boxShadow: "var(--shadow)",
   },
 
   exportButton: {
-    padding: "10px 18px",
-    fontSize: "16px",
-    borderRadius: "8px",
+    padding: "9px 16px",
+    fontSize: "15px",
+    fontWeight: 600,
+    borderRadius: "9px",
     border: "1px solid var(--border)",
     background: "var(--bg)",
     color: "var(--text-h)",
     cursor: "pointer",
   },
   randomButton: {
-    marginTop: "15px",
-    marginBottom: "10px",
-    padding: "10px 18px",
-    fontSize: "16px",
+    padding: "9px 16px",
+    fontSize: "15px",
     fontWeight: 600,
-    borderRadius: "8px",
+    borderRadius: "9px",
     border: "1px solid var(--accent)",
     background: "var(--accent-bg)",
     color: "var(--accent)",
@@ -450,14 +642,62 @@ const styles = {
   },
 
   randomResult: {
-    marginBottom: "15px",
-    padding: "20px",
-    fontSize: "28px",
+    display: "flex",
+    alignItems: "baseline",
+    gap: "12px",
+    flexWrap: "wrap" as const,
+    marginBottom: "20px",
+    padding: "14px 18px",
+    fontSize: "24px",
     fontWeight: 700,
-    textAlign: "center" as const,
+    color: "var(--text-h)",
+    background: "var(--accent-bg)",
+    borderRadius: "var(--radius)",
+    border: "1px solid var(--accent-border)",
+    maxWidth: "1280px",
+    width: "100%",
+  },
+
+  randomLabel: {
+    fontSize: "12px",
+    fontWeight: 700,
+    letterSpacing: "0.08em",
+    textTransform: "uppercase" as const,
+    color: "var(--accent)",
+  },
+
+  ghost: {
+    position: "fixed" as const,
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    padding: "11px 12px",
     background: "var(--bg)",
-    borderRadius: "12px",
-    border: "1px solid var(--border)",
-    minHeight: "40px",
+    border: "1px solid var(--accent)",
+    borderRadius: "10px",
+    boxShadow: "0 12px 28px rgba(0, 0, 0, 0.18)",
+    color: "var(--text-h)",
+    pointerEvents: "none" as const,
+    transform: "rotate(-1deg) scale(1.02)",
+    opacity: 0.95,
+  },
+
+  ghostRank: {
+    flexShrink: 0,
+    minWidth: "34px",
+    padding: "2px 7px",
+    borderRadius: "999px",
+    background: "var(--accent-bg)",
+    color: "var(--accent)",
+    fontWeight: 700,
+    fontSize: "13px",
+    textAlign: "center" as const,
+  },
+
+  ghostTitle: {
+    flex: 1,
+    minWidth: 0,
+    overflowWrap: "anywhere" as const,
   },
 } as const;

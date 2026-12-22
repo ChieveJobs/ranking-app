@@ -320,6 +320,8 @@ const scopedCss = `
 
 const styles = {
   main: {
+    flex: 1,
+    width: "100%",
     padding: "32px 24px",
     maxWidth: "640px",
     margin: "0 auto",
